@@ -1,4 +1,5 @@
 import { normalizeNotification } from '@/normalizers/notification.ts';
+import { compareId } from '@/utils/comparators.ts';
 import { validType } from '@/utils/notification.ts';
 
 import {
@@ -67,15 +68,8 @@ const initialState: State = {
 
 type NotificationRecord = ReturnType<typeof normalizeNotification>;
 
-const parseId = (id: string | number) => parseInt(id as string, 10);
-
 // For sorting the notifications
-const comparator = (a: ReducerNotification, b: ReducerNotification) => {
-  const parse = (m: ReducerNotification) => parseId(m.id);
-  if (parse(a) < parse(b)) return 1;
-  if (parse(a) > parse(b)) return -1;
-  return 0;
-};
+const comparator = (a: ReducerNotification, b: ReducerNotification) => compareId(b.id, a.id);
 
 /** Replace an embedded entity with its ID, keeping an existing ID if it has none. */
 const minifyEmbedded = (entity: unknown): string | null => {
@@ -120,9 +114,9 @@ const isValid = (notification: APIEntity) => {
 };
 
 // Count how many notifications appear after the given ID (for unread count)
-const countFuture = (notifications: ReducerNotification[], lastId: string | number) => {
+const countFuture = (notifications: ReducerNotification[], lastId: string | -1) => {
   return notifications.reduce((acc, notification) => {
-    if (parseId(notification.id) > parseId(lastId)) {
+    if (lastId === -1 || compareId(notification.id, lastId) > 0) {
       return acc + 1;
     } else {
       return acc;
@@ -217,7 +211,8 @@ const updateNotificationsQueue = (state: State, notification: APIEntity, intlMes
 };
 
 const importMarker = (state: State, marker: APIEntity): State => {
-  const lastReadId = (marker?.notifications?.last_read_id ?? -1) as string | -1;
+  const rawLastReadId: unknown = marker?.notifications?.last_read_id;
+  const lastReadId: string | -1 = rawLastReadId === undefined || rawLastReadId === null ? -1 : String(rawLastReadId);
 
   if (!lastReadId) {
     return state;
